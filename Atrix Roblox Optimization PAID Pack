@@ -1,0 +1,146 @@
+@setlocal EnableExtensions EnableDelayedExpansion
+@echo off
+::  ╔══════════════════════════════════════════════════════════════╗
+::  ║  Rxborn Roblox Optimisation Pack  –  PAID Edition  v1.0      ║
+::  ║  License: Commercial (via your checkout link)                ║
+::  ╚══════════════════════════════════════════════════════════════╝
+title Rxborn PAID Optimiser
+
+:: ----------  config  ----------
+set "LOG=%USERPROFILE%\Rxborn_PAID.log"
+echo Rxborn PAID session started >"%LOG%"
+
+:: ----------  elevation  ----------
+fltmc >nul 2>&1 || (
+  mshta vbscript:Execute("CreateObject(""Shell.Application"").ShellExecute ""%~f0"","""",""%CD%"",""runas"",1:close")
+  exit /b 1
+)
+
+:: ----------  restore point  ----------
+powershell -NoP "Checkpoint-Computer -Description 'Rxborn_PAID' -RestorePointType 'MODIFY_SETTINGS'" 2>nul
+
+:MENU
+cls
+echo.
+echo   ╔══════════════════════════════════════╗
+echo   ║  Rxborn PAID  –  10-Tweak Edition    ║
+echo   ╚══════════════════════════════════════╝
+echo.
+echo   1  Apply all 10 tweaks
+echo   2  Choose single tweak
+echo   3  Revert all  (restore point)
+echo   4  Exit
+echo.
+choice /c 1234 /n /m "  Select: "
+if %errorlevel%==1 goto APPLY_ALL
+if %errorlevel%==2 goto PICK
+if %errorlevel%==3 goto REVERT
+exit /b 0
+
+:PICK
+cls
+echo.
+echo   PAID modules:
+echo   1  CPU Priority boost
+echo   2 Kill bloatware
+echo   3 TCP nagle tweaks
+echo   4 Timer-resolution stutter fix
+echo   5 Disable Fullscreen Optimisations
+echo   6 Prefetch / Superfetch off
+echo   7 GPU mild OC (max Perf NV/AMD)
+echo   8 Disable RAM compression
+echo   9 Disable CPU core parking
+echo   10 Toggle Hardware Accelerated GPU Scheduling
+echo   11 Back
+echo.
+choice /c 123456789AB /n /m "  Pick: "
+if %errorlevel%==11 goto MENU
+set "C=%errorlevel%"
+call :TWEAK%C%
+pause & goto PICK
+
+:: ----------  6 free tweaks  ----------
+:TWEAK1
+echo CPU Priority boost >>"%LOG%"
+wmic process where "name='RobloxPlayerBeta.exe'" call setpriority 128 >nul 2>&1
+echo CPU Priority boost DONE! & goto :eof
+
+:TWEAK2
+echo Kill bloat >>"%LOG%"
+for %%P in (GoogleUpdate.exe,EpicGamesLauncher.exe,Steam.exe,Discord.exe,Spotify.exe,MsEdgeUpdate.exe) do taskkill /F /IM "%%P" >nul 2>&1
+echo Background bloat killed DONE! & goto :eof
+
+:TWEAK3
+echo TCP tweaks >>"%LOG%"
+reg add "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" /v "TcpAckFrequency" /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" /v "TCPNoDelay" /t REG_DWORD /d 1 /f >nul 2>&1
+echo TCP nagle tweaks DONE! & goto :eof
+
+:TWEAK4
+echo Timer resolution >>"%LOG%"
+if not exist "%temp%\SetTimerResolution.exe" bitsadmin /transfer rxbornDL /download /priority normal https://github.com/tepperson2/SetTimerResolution/releases/download/v1.0/SetTimerResolution.exe "%temp%\SetTimerResolution.exe" >nul 2>&1
+"%temp%\SetTimerResolution.exe" -min >nul 2>&1
+echo Timer-resolution stutter fix DONE! & goto :eof
+
+:TWEAK5
+echo FSO off >>"%LOG%"
+for /f "delims=" %%B in ('dir /b /s "%LOCALAPPDATA%\Roblox\Versions\*\RobloxPlayerBeta.exe" 2^>nul') do (
+  reg add "HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers" /v "%%B" /t REG_SZ /d "~ DISABLEDXMAXIMIZEDWINDOWEDMODE" /f >nul 2>&1
+)
+echo Full-screen optimisations disabled DONE! & goto :eof
+
+:TWEAK6
+echo Prefetch off >>"%LOG%"
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters" /v "EnablePrefetcher" /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters" /v "EnableSuperfetch" /t REG_DWORD /d 0 /f >nul 2>&1
+sc stop "SysMain" >nul 2>&1 && sc config "SysMain" start= disabled >nul 2>&1
+echo Prefetch / Superfetch off DONE! & goto :eof
+
+:: ----------  4 premium tweaks  ----------
+:TWEAK7
+echo GPU max performance >>"%LOG%"
+:: NVIDIA
+for /f "tokens=*" %%g in ('wmic path win32_VideoController where "name like '%%NVIDIA%%'" get PNPDeviceID /value ^| findstr "PNPDeviceID"') do (
+  set "GPU_DEV=%%g"
+  set "GPU_DEV=!GPU_DEV:~12!"
+  if defined GPU_DEV (
+     reg add "HKLM\SYSTEM\CurrentControlSet\Enum\!GPU_DEV!\Device Parameters\Interrupt Management\MessageSignaledInterruptProperties" /v "MSISupported" /t REG_DWORD /d 1 /f >nul 2>&1
+     nvidia-smi -ac 3500,1200 >nul 2>&1
+  )
+)
+:: AMD (ADL)
+if exist "C:\Program Files (x86)\AMD\OverDrive\amdod.exe" (
+   start /b "" "C:\Program Files (x86)\AMD\OverDrive\amdod.exe" -r 1 -p 0 -v 1200 -g 1200 >nul 2>&1
+)
+echo GPU mild OC / max perf DONE! & goto :eof
+
+:TWEAK8
+echo RAM compression off >>"%LOG%"
+powershell -NoP "Disable-MMAgent -MemoryCompression" 2>nul
+echo RAM compression disabled DONE! & goto :eof
+
+:TWEAK9
+echo Core parking off >>"%LOG%"
+powershell -NoP "$c = Get-WmiObject -Namespace root\wmi -Class Processor; $c.SetPowerState(0,0); powercfg -setacvalueindex scheme_current sub_processor PROCTHROTTLEMIN 100; powercfg -setactive scheme_current" >nul 2>&1
+echo CPU core parking disabled DONE! & goto :eof
+
+:TWEAK10
+echo HAGS toggle >>"%LOG%"
+:: flip current state
+for /f "tokens=3" %%v in ('reg query "HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers" /v "HwSchMode" 2^>nul ^| findstr "HwSchMode"') do set /a "NEW=1-%%v"
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers" /v "HwSchMode" /t REG_DWORD /d %NEW% /f >nul 2>&1
+echo Hardware Accelerated GPU Scheduling toggled DONE! & goto :eof
+
+:: ----------  bulk apply  ----------
+:APPLY_ALL
+for /L %%i in (1,1,10) do call :TWEAK%%i
+echo.
+echo === All 10 PAID tweaks applied ===
+echo Log: %LOG%
+pause & goto MENU
+
+:: ----------  revert  ----------
+:REVERT
+powershell -NoP "Get-ComputerRestorePoint | Sort-Object CreationTime -Desc | Select -First 1 | %{ Restore-Computer -RestorePoint $_.SequenceNumber -Force }" 2>nul
+echo System reverted.  Restart recommended.
+pause & goto MENU
